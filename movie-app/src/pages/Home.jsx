@@ -1,37 +1,48 @@
 import MovieCard from "../components/MovieCard";
-import { useState } from "react";
-import "../css/Home.css"
+import { useState, useEffect } from "react";
+import { getPopularMovies, searchMovies } from "../services/api.js";
+import "../css/Home.css";
 
 function Home() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [movies, setMovies] = useState([]);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  const movies = [
-    { id: 1, title: "Inception", genre: "Sci-Fi", release_date: "2010-07-16" },
-    {
-      id: 2,
-      title: "Interstellar",
-      genre: "Sci-Fi",
-      release_date: "2014-11-07",
-    },
-    {
-      id: 3,
-      title: "The Dark Knight",
-      genre: "Action",
-      release_date: "2008-07-18",
-    },
-    {
-      id: 4,
-      title: "Pulp Fiction",
-      genre: "Crime",
-      release_date: "1994-10-14",
-    },
-  ];
+  useEffect(() => {
+    const loadPopularMovies = async () => {
+      try {
+        const popularMovies = await getPopularMovies();
+        setMovies(popularMovies);
+      } catch (error) {
+        console.error("Error fetching popular movies:", error);
+        setError("Failed to fetch popular movies.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    function handleSearch(e) {
-        e.preventDefault();
-        alert("SearchQuery: " + searchQuery);
-        setSearchQuery(searchQuery);
+    loadPopularMovies();
+  }, []);
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (searchQuery.trim() === "") return; // Prevent empty search
+    if(loading) return; // Prevent search while loading
+
+    setLoading(true);
+    try {
+      const searchResults = await searchMovies(searchQuery);
+      setMovies(searchResults);
+    } catch (error) {
+      console.error("Error fetching search results:", error);
+      setError("Failed to fetch search results.");
+    } finally {
+      setLoading(false);
     }
+    
+    setSearchQuery(searchQuery);
+  }
 
   return (
     <div className="home">
@@ -48,11 +59,17 @@ function Home() {
         </button>
       </form>
 
-      <div className="movies-grid">
-        {movies.map((movie) => (
-          <MovieCard key={movie.id} movie={movie} />
-        ))}
-      </div>
+      {error && <p className="error-message">{error}</p>}
+
+      {loading ? (
+        <p>Loading popular movies...</p>
+      ) : (
+        <div className="movies-grid">
+          {movies.map((movie) => (
+            <MovieCard key={movie.id} movie={movie} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
